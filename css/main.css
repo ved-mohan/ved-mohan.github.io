@@ -726,6 +726,7 @@ nav a[aria-current="page"] {
 .sg-arrowhead-on { fill: var(--yellow); }
 .sg-arrowhead-hot { fill: var(--cream); }
 .sg-city { cursor: pointer; outline: none; }
+.sg-city, .sg-chip { pointer-events: none; }   /* the map's resolver picks the nearest target */
 .sg-cityhit { fill: transparent; }
 .sg-marker { fill: var(--cream); }
 .sg-markercore { fill: #12101a; }
@@ -793,24 +794,40 @@ nav a[aria-current="page"] {
 .sg-ctrl button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #050408; }
 .sg-ctrl button:disabled { opacity: 0.4; cursor: default; }
 .sg-ctrl .sg-quiet { background: transparent; color: var(--soft); box-shadow: none; }
+.sg-short { display: none; }
+.after-game { margin: -0.5rem 0 0; font-size: 0.9rem; }
+.after-game a { color: var(--muted); }
+/* phones: the whole game fits on one screen, edge to edge */
 @media (max-width: 520px) {
-    .sg-screen { padding: 10px 8px 10px; border-width: 3px; }
-    .sg-m span { font-size: 20px; }
-    .sg-m-you b { font-size: 24px; }
+    .swapgame { margin: 0.75rem -1.25rem 0.75rem; }
+    .sg-screen { padding: 8px 8px 8px; border-width: 2px; border-radius: 4px; }
+    .sg-long { display: none; }
+    .sg-short { display: inline; }
+    .sg-score { gap: 6px; }
+    .sg-m span { font-size: 17px; margin-bottom: 3px; }
+    .sg-m-you b { font-size: 22px; }
     .sg-m-best b { font-size: 14px; }
     .sg-m-imb b { font-size: 18px; }
-    .sg-goal { font-size: 23px; }
-    .sg-hint { font-size: 21px; min-height: 3.3em; }
-    .sg-desks { gap: 4px; padding-left: 0; padding-right: 0; }
-    .sg-desk .sg-face { width: 44px; height: 44px; }
+    .sg-goal { margin-top: 8px; font-size: 21px; }
+    .sg-hint { margin: 2px 0 4px; font-size: 19px; min-height: 2.2em; }
+    .sg-desks { gap: 4px; margin-top: 6px; padding: 6px 0 0; }
+    .sg-desk .sg-face { width: 36px; height: 36px; margin-bottom: 3px; }
     .sg-dname { font-size: 8px; }
-    .sg-dswaps { font-size: 20px; }
-    .sg-bar i { width: 9px; height: 8px; }
-    .sg-dlist { font-size: 20px; }
-    .sg-status { font-size: 22px; min-height: 3.3em; }
+    .sg-dswaps { margin-top: 3px; font-size: 18px; white-space: nowrap; }
+    .sg-dswaps b { font-size: 12px; }
+    .sg-bar { margin: 4px 0 0; gap: 2px; }
+    .sg-bar i { width: 8px; height: 7px; }
+    .sg-cap { height: 12px; }
+    .sg-dlist { display: none; }
+    .sg-status { margin: 6px 0 8px; font-size: 19px; min-height: 2.2em; }
     .sg-start { font-size: 11px; white-space: nowrap; padding: 12px 14px; }
     .sg-flash { font-size: 16px; }
-    .sg-ctrl button { font-size: 23px; min-width: 0; padding: 0 12px; }
+    .sg-ctrl { flex-wrap: nowrap; gap: 8px; }
+    .sg-ctrl button { font-size: 21px; min-width: 0; padding: 0 12px; flex: 1 1 auto; }
+    .next-paper { font-size: 0.8rem; padding: 0.5rem 0.8rem; }
+    /* gentle snap to the game and to the next paper */
+    html:has(#swapgame) { scroll-snap-type: y proximity; }
+    #swapgame, article.post + article.post { scroll-snap-align: start; scroll-margin-top: 0.5rem; }
 }
 @media (prefers-reduced-motion: reduce) {
     .sg-screen *, .sg-screen { animation: none !important; transition: none !important; }

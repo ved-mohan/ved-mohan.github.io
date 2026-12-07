@@ -155,10 +155,13 @@
 
     // ---- build the playfield ------------------------------------------------------------
     var svg = root.querySelector("svg");
-    var lay, paths, chips, hubs, zoneG, truckLayer, hot = [];
+    var lay, paths, chips, hubs, zoneG, truckLayer, hot = [], twoStep = false, sel = -1;
 
     function build() {
         var narrow = window.matchMedia && window.matchMedia("(max-width: 520px)").matches;
+        // on phones and touch screens a tap selects the nearest trailer and a second tap swaps it
+        twoStep = narrow || !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+        sel = -1;
         var focused = chips ? chips.map(function (c) { return c.g; }).indexOf(document.activeElement) : -1;
         lay = LAYOUTS[narrow ? "narrow" : "wide"];
         var k = lay.k, hk = lay.hk;
@@ -197,13 +200,25 @@
         TRIPS.forEach(function (tr) {
             var p = HUBXY[tr[0]], q = HUBXY[tr[1]];
             var dx = q[0] - p[0], dy = q[1] - p[1], L = Math.sqrt(dx * dx + dy * dy);
-            var ox = -dy / L * tr[3], oy = dx / L * tr[3];     // parallel trips sit side by side
+            var off = tr[3] * (narrow ? 1.45 : 1);
+            var ox = -dy / L * off, oy = dx / L * off;         // parallel trips sit side by side
             var a = [p[0] + ox + dx / L * 9 * hk, p[1] + oy + dy / L * 9 * hk];
             var b = [q[0] + ox - dx / L * 10 * hk, q[1] + oy - dy / L * 10 * hk];
             paths.push(el("path", { d: "M" + a + " L" + b, "class": "sg-trip", "marker-end": "url(#sg-arrow)" }, svg));
             tr.pos = [a[0] + (b[0] - a[0]) * tr[4], a[1] + (b[1] - a[1]) * tr[4]];
         });
 
+        TRIPS.forEach(function (tr, j) {
+            var g = el("g", { "class": "sg-chip" + (locked(j) ? " is-locked" : ""), transform: "translate(" + tr.pos[0].toFixed(1) + "," + tr.pos[1].toFixed(1) + ") scale(" + k + ")", tabindex: 0, role: "button" }, svg);
+            el("rect", { x: -16, y: -9, width: 32, height: 18, "class": "sg-hit" }, g);
+            var inner = el("g", { "class": "sg-inner" }, g);
+            if (locked(j)) sprite(el("g", { transform: "translate(10,-14)" }, g), "lock", 0, 0);
+            g.addEventListener("click", function (ev) { ev.stopPropagation(); tapTrip(j); });
+            g.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); userFlip(j); } });
+            g.addEventListener("focus", function () { showTrip(j); });
+            chips.push({ g: g, inner: inner });
+        });
+        // city tags on top of the trailers, so every imbalance number stays readable
         Object.keys(ZONE).forEach(function (h) {
             var p = HUBXY[h], w = plateW(h), px = -w - 2, py = -22;   // tag: up and to the left of the marker
             var g = el("g", { "class": "sg-city", transform: "translate(" + p[0] + "," + p[1] + ") scale(" + hk + ")", tabindex: 0, role: "button" }, svg);
@@ -215,36 +230,46 @@
             var num = text(g, "0", px + 4 + (code(h).length + 1) * 8, py + 11, 8, "sg-num");
             g.addEventListener("click", function (ev) { ev.stopPropagation(); selectCity(h); });
             g.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); selectCity(h); } });
-            g.addEventListener("mouseenter", function () { showCity(h); });
-            g.addEventListener("mouseleave", unhover);
             hubs[h] = { g: g, num: num };
         });
 
-        TRIPS.forEach(function (tr, j) {
-            var g = el("g", { "class": "sg-chip" + (locked(j) ? " is-locked" : ""), transform: "translate(" + tr.pos[0].toFixed(1) + "," + tr.pos[1].toFixed(1) + ") scale(" + k + ")", tabindex: 0, role: "button" }, svg);
-            el("rect", { x: -16, y: -9, width: 32, height: 18, "class": "sg-hit" }, g);
-            var inner = el("g", { "class": "sg-inner" }, g);
-            if (locked(j)) sprite(el("g", { transform: "translate(10,-14)" }, g), "lock", 0, 0);
-            g.addEventListener("click", function (ev) { ev.stopPropagation(); userFlip(j); });
-            g.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); userFlip(j); } });
-            g.addEventListener("mouseenter", function () { showTrip(j); });
-            g.addEventListener("mouseleave", unhover);
-            g.addEventListener("focus", function () { showTrip(j); });
-            chips.push({ g: g, inner: inner });
-        });
         truckLayer = el("g", { "aria-hidden": "true" }, svg);
 
-        // a tap near a trailer counts (helps fingers); a tap on empty map clears a selection
-        svg.onclick = function (ev) {
+        // One resolver for every pointer: hover and click go to whatever is nearest - a trailer, or a
+        // city (its marker or its tag) - so nothing drawn on top can swallow a click. Touch screens use
+        // a wider reach (and a tap selects first, a second tap swaps). Keyboard and screen readers
+        // still activate the trailer and city elements themselves.
+        function nearest(ev, reachT, reachC) {
             var pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
-            var m = svg.getScreenCTM(); if (!m) return;
-            var p = pt.matrixTransform(m.inverse()), best = -1, bd = 26 * lay.k;
+            var m = svg.getScreenCTM(); if (!m) return null;
+            var p = pt.matrixTransform(m.inverse()), best = null, bd = Infinity;
             TRIPS.forEach(function (tr, j) {
                 var d = Math.hypot(tr.pos[0] - p.x, tr.pos[1] - p.y);
-                if (d < bd) { bd = d; best = j; }
+                if (d < reachT && d < bd) { bd = d; best = { trip: j }; }
             });
-            if (best >= 0) userFlip(best); else { setHot([]); say(); }
+            Object.keys(ZONE).forEach(function (h) {
+                var c = HUBXY[h], tx = c[0] - (plateW(h) / 2 + 2) * hk, ty = c[1] - 15 * hk;
+                var d = Math.min(Math.hypot(c[0] - p.x, c[1] - p.y), Math.hypot(tx - p.x, ty - p.y));
+                if (d < reachC && d < bd) { bd = d; best = { city: h }; }
+            });
+            return best;
+        }
+        var hovered = null;
+        svg.onclick = function (ev) {
+            var t = twoStep ? nearest(ev, 60 * k, 60 * k) : nearest(ev, 24 * k, 20 * hk);
+            if (!t) { sel = -1; held = null; setHot([]); say(); }
+            else if (t.city) selectCity(t.city);
+            else tapTrip(t.trip);
         };
+        svg.onmousemove = function (ev) {
+            if (twoStep) return;
+            var t = nearest(ev, 24 * k, 20 * hk), key = t ? (t.city || "t" + t.trip) : null;
+            svg.style.cursor = !t ? "" : t.trip !== undefined && locked(t.trip) ? "not-allowed" : "pointer";
+            if (key === hovered) return;
+            hovered = key;
+            if (!t) unhover(); else if (t.city) showCity(t.city); else showTrip(t.trip);
+        };
+        svg.onmouseleave = function () { hovered = null; svg.style.cursor = ""; unhover(); };
         if (focused >= 0) chips[focused].g.focus();
     }
 
@@ -336,12 +361,12 @@
         // one status line under the dispatchers
         var busy = ZWORD[z.indexOf(b)], st;
         if (mode === "cpu" && run === cpuRun && cpuBusy) st = "CPU is playing...";
-        else if (I === 0 && b <= LIMIT) st = mode === "play" ? "Network balanced. All zones within capacity. " +
-            (c === BEST ? "Perfect: as few swaps as the CPU." : "The CPU needs only " + BEST + " swaps.") :
-            "CPU solution: " + c + " swaps, " + b + " per zone. All zones within capacity.";
+        else if (I === 0 && b <= LIMIT) st = mode === "play" ? "Balanced, all zones within capacity. " +
+            (c === BEST ? "Perfect!" : "The CPU needs only " + BEST + ".") :
+            "CPU solution: " + c + " swaps, " + b + " per zone.";
         else if (I === 0) st = b === c ? "Balanced in " + c + " swaps, but " + busy + " did all " + c + ". Over capacity." :
             "Balanced, but " + busy + " is over capacity (" + b + " swaps).";
-        else if (b > LIMIT) st = busy + " is over capacity: " + b + " swaps. Undo, or move the work elsewhere.";
+        else if (b > LIMIT) st = busy + " is over capacity: " + b + " swaps.";
         else st = off.length + (off.length === 1 ? " city" : " cities") + " off balance.";
         S.status.textContent = st;
         S.status.className = "sg-status" + (I === 0 && b <= LIMIT ? " is-good" : b > LIMIT ? " is-bad" : "");
@@ -366,23 +391,33 @@
             if (n[r] < 0) miss.push((-n[r]) + " " + ICON[r]);
         });
         if (!extra.length && !miss.length) return city(h) + " is balanced: what arrives, leaves.";
-        return city(h) + (extra.length ? " has " + extra.join(" and ") + " extra" : "") +
-            (miss.length ? (extra.length ? " and is" : " is") + " missing " + miss.join(" and ") : "") + ". Swap a trailer on a lit route.";
+        return city(h) + ":" + (extra.length ? " " + extra.join(" and ") + " extra" : "") +
+            (miss.length ? (extra.length ? "," : "") + " " + miss.join(" and ") + " missing" : "") + ". Swap on a lit route.";
     }
     function routesOf(h) { var r = []; TRIPS.forEach(function (tr, j) { if (tr[0] === h || tr[1] === h) r.push(j); }); return r; }
-    function showCity(h) { if (demoOn) return; setHot(routesOf(h)); say(cityText(h)); }
+    function showCity(h) { if (demoOn || twoStep) return; setHot(routesOf(h)); say(cityText(h)); }
     function selectCity(h) {
         if (demoOn) return;
+        sel = -1;
         touched = true;
         held = cityText(h); setHot(routesOf(h)); say();
     }
-    function tripText(j) {
+    function tripText(j, again) {
         var tr = TRIPS[j];
-        return locked(j) ? city(tr[0]) + " to " + city(tr[1]) + ": this load needs " + ICON[INIT[j]] + ". Locked."
-            : city(tr[0]) + " to " + city(tr[1]) + " carries " + ICON[types[j]] + ". Tap to swap to " + ICON[types[j] === "L" ? "T" : "L"] + ".";
+        return locked(j) ? city(tr[0]) + " to " + city(tr[1]) + " needs " + ICON[INIT[j]] + ". Locked."
+            : city(tr[0]) + " to " + city(tr[1]) + ": " + ICON[types[j]] + (again ? ". Tap again for " : ". Tap to swap to ") + ICON[types[j] === "L" ? "T" : "L"] + ".";
     }
-    function showTrip(j) { if (demoOn) return; setHot([j]); say(tripText(j)); }
-    function unhover() { if (demoOn) return; setHot(held ? hot : []); say(); }
+    function showTrip(j) { if (demoOn || twoStep) return; setHot([j]); say(tripText(j)); }
+    function unhover() { if (demoOn || twoStep) return; setHot(held ? hot : []); say(); }
+    function tapTrip(j) {
+        if (twoStep && sel !== j) {                 // first tap: select (glow + lit route + hint)
+            touched = true; sel = j;
+            held = tripText(j, true); setHot([j]); say();
+            return;
+        }
+        sel = -1;
+        userFlip(j);
+    }
 
     // a pixel truck drives the trip with its new trailer
     function drive(j) {
@@ -426,7 +461,7 @@
     }
     function reset() {
         run++; mode = "play"; clear(truckLayer);
-        types = INIT.slice(); history = []; ledger = []; wasWon = false; held = null;
+        types = INIT.slice(); history = []; ledger = []; wasWon = false; held = null; sel = -1;
         setHot([]); render(); say();
     }
     function afterMove() {
@@ -436,7 +471,7 @@
         wasWon = won;
         // contextual hint: what to look at next
         if (won) held = null, say(r.c === BEST ? "Solved with the fewest swaps possible." : "Solved. Can you do it in " + BEST + "?");
-        else if (r.b > LIMIT) { held = null; say(ZWORD[r.z.indexOf(r.b)] + " has too much work. Undo, or swap trips leaving other zones."); }
+        else if (r.b > LIMIT) { held = null; say(ZWORD[r.z.indexOf(r.b)] + " has too much work. Undo, or swap trips from other zones."); }
         else {
             var x = net(types), worst = null;
             Object.keys(x).forEach(function (h) { if (hubImb(x[h]) && (!worst || hubImb(x[h]) > hubImb(x[worst]))) worst = h; });
@@ -548,5 +583,12 @@
                 else if (!e.isIntersecting && demoOn) { startGame(); resumeDemo = !touched; }
             });
         }, { threshold: [0, 0.5] }).observe(root);
+        // the observer's first reading can come before fonts and layout settle: check again once they have
+        var recheck = function () {
+            var r = root.getBoundingClientRect(), vis = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+            if (!started && !touched && !demoOn && vis >= Math.min(r.height, innerHeight) * 0.5) demo();
+        };
+        window.addEventListener("load", function () { setTimeout(recheck, 300); });
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { setTimeout(recheck, 300); });
     }
 })();

@@ -19,7 +19,7 @@ description: "Research by Ved Mohan: fair, ML-accelerated optimization for logis
                 <div class="sg-m sg-m-best"><span>CPU BEST</span><b data-s="best">6</b></div>
                 <div class="sg-m sg-m-imb"><span>IMBALANCE</span><b data-s="imb">12</b></div>
             </div>
-            <p class="sg-goal">Balance the network with as few swaps as possible, without overloading any zone.</p>
+            <p class="sg-goal"><span class="sg-long">Balance the network with as few swaps as possible, without overloading any zone.</span><span class="sg-short">Balance every city. Fewest swaps, max 2 per zone.</span></p>
             <p class="sg-hint" aria-live="polite">Tap a city to see what it needs. Tap a trailer to swap it.</p>
             <div class="sg-mapbox">
                 <svg viewBox="0 0 600 377" role="group" aria-label="Blocky map of the lower 48 in three zones, West, Central and East: seven cities linked by twelve scheduled truck trips"></svg>
@@ -31,12 +31,13 @@ description: "Research by Ved Mohan: fair, ML-accelerated optimization for logis
             <div class="sg-ctrl">
                 <button type="button" data-a="undo">UNDO</button>
                 <button type="button" data-a="reset">RESET</button>
-                <button type="button" data-a="cpu" class="sg-quiet">SHOW CPU SOLUTION</button>
+                <button type="button" data-a="cpu" class="sg-quiet"><span class="sg-long">SHOW </span>CPU SOLUTION</button>
             </div>
         </div>
         <p class="sg-sr sr-only" aria-live="polite"></p>
     </figure>
-    <script src="/assets/research/swapgame.js?v=20261207b" defer></script>
+    <script src="/assets/research/swapgame.js?v=20261207c" defer></script>
+    <p class="after-game"><a class="jump" href="#reopt-llm">Next paper: Re-optimization with LLMs &darr;</a></p>
 </article>
 
 <article class="post" id="reopt-llm">
@@ -73,14 +74,14 @@ description: "Research by Ved Mohan: fair, ML-accelerated optimization for logis
         history.replaceState(null, "", this.getAttribute("href"));
         if (window.track) track("#research/jump-" + t.id, "Jumped to " + t.id);
     }
-    rail.concat([next]).forEach(function (a) { a.addEventListener("click", go); });
+    rail.concat([next], [].slice.call(document.querySelectorAll("a.jump"))).forEach(function (a) { a.addEventListener("click", go); });
     function update() {
         var mid = window.innerHeight * 0.35, cur = 0;
         posts.forEach(function (p, i) { if (p.getBoundingClientRect().top <= mid) cur = i; });
         rail.forEach(function (a, i) { if (i === cur) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
         var n = posts[cur + 1];
-        // step aside while the game's buttons are near the bottom of the screen
-        var ctrl = document.querySelector(".sg-ctrl"), r = ctrl && ctrl.getBoundingClientRect();
+        // never float over the game: hide while it reaches into the bottom of the screen
+        var game = document.getElementById("swapgame"), r = game && game.getBoundingClientRect();
         var clash = r && r.bottom > window.innerHeight - 80 && r.top < window.innerHeight;
         next.hidden = !n || clash || n.getBoundingClientRect().top < window.innerHeight * 0.9;
         if (n) next.setAttribute("href", "#" + n.id);
