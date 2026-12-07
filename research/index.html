@@ -14,29 +14,30 @@ description: "Research by Ved Mohan: fair, ML-accelerated optimization for logis
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&amp;family=VT323&amp;display=swap">
     <figure class="swapgame" id="swapgame" aria-label="Arcade puzzle: balance a freight network with as few trailer swaps as possible, without overloading any zone">
         <div class="sg-screen">
+            <p class="sg-goal"><span class="sg-long">Balance the network with as few swaps as possible, without overloading any zone.</span><span class="sg-short">Balance every city. Fewest swaps, max 2 per zone.</span></p>
             <div class="sg-score">
                 <div class="sg-m sg-m-you"><span data-s="youl">YOUR SWAPS</span><b data-s="you">0</b></div>
                 <div class="sg-m sg-m-best"><span>CPU BEST</span><b data-s="best">6</b></div>
                 <div class="sg-m sg-m-imb"><span>IMBALANCE</span><b data-s="imb">12</b></div>
             </div>
-            <p class="sg-goal"><span class="sg-long">Balance the network with as few swaps as possible, without overloading any zone.</span><span class="sg-short">Balance every city. Fewest swaps, max 2 per zone.</span></p>
-            <p class="sg-hint" aria-live="polite">Tap a city to see what it needs. Tap a trailer to swap it.</p>
             <div class="sg-mapbox">
                 <svg viewBox="0 0 600 377" role="group" aria-label="Blocky map of the lower 48 in three zones, West, Central and East: seven cities linked by twelve scheduled truck trips"></svg>
+                <div class="sg-callout" hidden></div>
                 <button type="button" class="sg-start" data-a="start">PRESS START</button>
                 <div class="sg-flash" aria-hidden="true">BALANCED!</div>
             </div>
-            <div class="sg-desks"></div>
-            <p class="sg-status" aria-live="polite"></p>
             <div class="sg-ctrl">
                 <button type="button" data-a="undo">UNDO</button>
                 <button type="button" data-a="reset">RESET</button>
                 <button type="button" data-a="cpu" class="sg-quiet"><span class="sg-long">SHOW </span>CPU SOLUTION</button>
             </div>
+            <div class="sg-desks"></div>
+            <p class="sg-status" aria-live="polite"></p>
         </div>
+        <p class="sg-tipsr sr-only" aria-live="polite"></p>
         <p class="sg-sr sr-only" aria-live="polite"></p>
     </figure>
-    <script src="/assets/research/swapgame.js?v=20261207c" defer></script>
+    <script src="/assets/research/swapgame.js?v=20261207d" defer></script>
     <p class="after-game"><a class="jump" href="#reopt-llm">Next paper: Re-optimization with LLMs &darr;</a></p>
 </article>
 
@@ -83,7 +84,9 @@ description: "Research by Ved Mohan: fair, ML-accelerated optimization for logis
         // never float over the game: hide while it reaches into the bottom of the screen
         var game = document.getElementById("swapgame"), r = game && game.getBoundingClientRect();
         var clash = r && r.bottom > window.innerHeight - 80 && r.top < window.innerHeight;
-        next.hidden = !n || clash || n.getBoundingClientRect().top < window.innerHeight * 0.9;
+        var link = document.querySelector(".after-game"), lr = link && link.getBoundingClientRect();
+        var linkShown = lr && lr.top < window.innerHeight && lr.bottom > 0;     // the link under the game already says it
+        next.hidden = !n || clash || linkShown || n.getBoundingClientRect().top < window.innerHeight * 0.9;
         if (n) next.setAttribute("href", "#" + n.id);
     }
     window.addEventListener("scroll", update, { passive: true });

@@ -257,7 +257,7 @@
         var hovered = null;
         svg.onclick = function (ev) {
             var t = twoStep ? nearest(ev, 60 * k, 60 * k) : nearest(ev, 24 * k, 20 * hk);
-            if (!t) { sel = -1; held = null; setHot([]); say(); }
+            if (!t) { sel = -1; pin(null); setHot([]); }
             else if (t.city) selectCity(t.city);
             else tapTrip(t.trip);
         };
@@ -279,7 +279,8 @@
     var demoOn = false, demoTimer = null, resumeDemo = false, started = false;
     var q = function (s) { return root.querySelector(s); };
     var S = { you: q("[data-s=you]"), youl: q("[data-s=youl]"), best: q("[data-s=best]"), imb: q("[data-s=imb]"),
-              hint: q(".sg-hint"), status: q(".sg-status"), sr: q(".sg-sr"), flash: q(".sg-flash") };
+              status: q(".sg-status"), sr: q(".sg-sr"), flash: q(".sg-flash"),
+              callout: q(".sg-callout"), mapbox: q(".sg-mapbox"), tipsr: q(".sg-tipsr") };
     var btn = {};
     root.querySelectorAll("[data-a]").forEach(function (b) { btn[b.getAttribute("data-a")] = b; });
 
@@ -300,9 +301,30 @@
         return { d: d, face: d.querySelector("svg"), n: d.querySelector("b"), cells: d.querySelectorAll(".sg-bar i"), list: d.querySelector("ul"), mood: "" };
     });
 
-    var GOAL = "Tap a city to see what it needs. Tap a trailer to swap it.";
-    var held = null;                     // a city or trip the player selected (hint stays until cleared)
-    function say(t) { S.hint.innerHTML = t || held || GOAL; }
+    // the callout: rich text pinned next to the city or trailer you tapped (hover shows it briefly)
+    var tip = null;
+    function plain(html) {
+        return html.replace(/<svg[^>]*aria-label="([^"]*)"[^>]*>[\s\S]*?<\/svg>/g, "$1").replace(/<[^>]+>/g, "");
+    }
+    function showTip(t) {
+        var c = S.callout;
+        if (!t) { c.hidden = true; return; }
+        c.innerHTML = t.html; c.hidden = false;
+        var vb = svg.viewBox.baseVal, bw = S.mapbox.clientWidth, sc = bw / vb.width;
+        var px = (t.at[0] - vb.x) * sc, py = (t.at[1] - vb.y) * sc, w = c.offsetWidth, h = c.offsetHeight;
+        var left = Math.max(4, Math.min(bw - w - 4, px - w / 2)), above = py - h - 14 >= 0;
+        c.style.left = left + "px";
+        c.style.top = (above ? py - h - 14 : py + 16) + "px";
+        c.style.setProperty("--ax", Math.max(10, Math.min(w - 10, px - left)) + "px");
+        c.classList.toggle("is-below", !above);
+    }
+    function pin(html, at) {
+        tip = html ? { html: html, at: at } : null;
+        showTip(tip);
+        if (!demoOn) S.tipsr.textContent = html ? plain(html) : "";
+    }
+    function tripAt(j) { return [TRIPS[j].pos[0], TRIPS[j].pos[1] - 8 * lay.k]; }
+    function cityAt(h) { return [HUBXY[h][0] - (plateW(h) / 2 + 2) * lay.hk, HUBXY[h][1] - 22 * lay.hk]; }
 
     function render() {
         var x = net(types), z = work(types), I = imbalance(types), c = sum(z), b = Math.max.apply(null, z);
@@ -395,24 +417,24 @@
             (miss.length ? (extra.length ? "," : "") + " " + miss.join(" and ") + " missing" : "") + ". Swap on a lit route.";
     }
     function routesOf(h) { var r = []; TRIPS.forEach(function (tr, j) { if (tr[0] === h || tr[1] === h) r.push(j); }); return r; }
-    function showCity(h) { if (demoOn || twoStep) return; setHot(routesOf(h)); say(cityText(h)); }
+    function showCity(h) { if (demoOn || twoStep) return; setHot(routesOf(h)); showTip({ html: cityText(h), at: cityAt(h) }); }
     function selectCity(h) {
         if (demoOn) return;
         sel = -1;
         touched = true;
-        held = cityText(h); setHot(routesOf(h)); say();
+        setHot(routesOf(h)); pin(cityText(h), cityAt(h));
     }
     function tripText(j, again) {
         var tr = TRIPS[j];
         return locked(j) ? city(tr[0]) + " to " + city(tr[1]) + " needs " + ICON[INIT[j]] + ". Locked."
             : city(tr[0]) + " to " + city(tr[1]) + ": " + ICON[types[j]] + (again ? ". Tap again for " : ". Tap to swap to ") + ICON[types[j] === "L" ? "T" : "L"] + ".";
     }
-    function showTrip(j) { if (demoOn || twoStep) return; setHot([j]); say(tripText(j)); }
-    function unhover() { if (demoOn || twoStep) return; setHot(held ? hot : []); say(); }
+    function showTrip(j) { if (demoOn || twoStep) return; setHot([j]); showTip({ html: tripText(j), at: tripAt(j) }); }
+    function unhover() { if (demoOn || twoStep) return; setHot(tip ? hot : []); showTip(tip); }
     function tapTrip(j) {
         if (twoStep && sel !== j) {                 // first tap: select (glow + lit route + hint)
             touched = true; sel = j;
-            held = tripText(j, true); setHot([j]); say();
+            setHot([j]); pin(tripText(j, true), tripAt(j));
             return;
         }
         sel = -1;
@@ -461,8 +483,8 @@
     }
     function reset() {
         run++; mode = "play"; clear(truckLayer);
-        types = INIT.slice(); history = []; ledger = []; wasWon = false; held = null; sel = -1;
-        setHot([]); render(); say();
+        types = INIT.slice(); history = []; ledger = []; wasWon = false; sel = -1;
+        setHot([]); render(); pin(null);
     }
     function afterMove() {
         var r = render();
@@ -470,13 +492,11 @@
         if (won && !wasWon) { celebrate(); track("win"); }
         wasWon = won;
         // contextual hint: what to look at next
-        if (won) held = null, say(r.c === BEST ? "Solved with the fewest swaps possible." : "Solved. Can you do it in " + BEST + "?");
-        else if (r.b > LIMIT) { held = null; say(ZWORD[r.z.indexOf(r.b)] + " has too much work. Undo, or swap trips from other zones."); }
+        if (won || r.b > LIMIT) pin(null);       // the status line and the dispatchers say it
         else {
             var x = net(types), worst = null;
             Object.keys(x).forEach(function (h) { if (hubImb(x[h]) && (!worst || hubImb(x[h]) > hubImb(x[worst]))) worst = h; });
-            held = null;
-            say(worst ? "Next: " + city(worst) + " is off by " + hubImb(x[worst]) + ". Tap it to see why." : GOAL);
+            if (worst) pin(city(worst) + " is off by " + hubImb(x[worst]) + ". Tap it to see why.", cityAt(worst)); else pin(null);
         }
     }
     function userFlip(j) {
@@ -484,7 +504,7 @@
         if (locked(j)) {
             var g = chips[j].g;
             g.classList.remove("is-nope"); void g.getBoundingClientRect(); g.classList.add("is-nope");
-            held = null; setHot([j]); say(tripText(j));
+            setHot([j]); pin(tripText(j), tripAt(j));
             return;
         }
         if (mode !== "play") reset();     // the CPU's board isn't yours: start fresh
@@ -505,9 +525,9 @@
     function playPlan(plan, done) {
         var my = ++run;
         clear(truckLayer);
-        types = INIT.slice(); history = []; ledger = []; wasWon = false; held = null; mode = "cpu";
+        types = INIT.slice(); history = []; ledger = []; wasWon = false; mode = "cpu"; pin(null);
         cpuRun = my; cpuBusy = true;
-        setHot([]); render(); say("Watch the CPU.");
+        setHot([]); render();
         var steps = STORY.filter(function (j) { return plan.t[j] !== INIT[j]; }), i = 0;
         (function next() {
             if (my !== run) return;
@@ -519,7 +539,6 @@
     function showCpu() {
         playPlan(FAIR, function () {
             celebrate();
-            say("The CPU's plan: " + FAIR.c + " swaps, " + FAIR.b + " per zone. Tap any trailer to play.");
         });
         track("cpu");
     }
@@ -529,15 +548,13 @@
     function demo() {
         started = true; resumeDemo = false; demoOn = true;
         root.classList.add("is-demo");
-        S.hint.setAttribute("aria-live", "off"); S.status.setAttribute("aria-live", "off");
+        S.status.setAttribute("aria-live", "off");
         reset();
         var my = run;
         wait(my, 1500, function () {
             playPlan(EFF, function (m2) {
-                say("Fewest swaps: " + EFF.c + ". But " + ZWORD[EFF.z.indexOf(EFF.b)] + " does all of them.");
                 wait(m2, 3800, function () {
                     playPlan(FAIR, function (m3) {
-                        say("Within capacity: " + FAIR.c + " swaps, " + FAIR.b + " per zone.");
                         wait(m3, 4200, demo);
                     });
                 });
@@ -548,7 +565,7 @@
         if (!demoOn) return;
         demoOn = false; clearTimeout(demoTimer);
         root.classList.remove("is-demo");
-        S.hint.setAttribute("aria-live", "polite"); S.status.setAttribute("aria-live", "polite");
+        S.status.setAttribute("aria-live", "polite");
         reset();
         track("start");
     }
@@ -569,10 +586,11 @@
 
     if (window.matchMedia) {
         var mq = window.matchMedia("(max-width: 520px)");
-        var relayout = function () { build(); setHot(hot); render(); };
+        var relayout = function () { build(); setHot(hot); render(); showTip(tip); };
         if (mq.addEventListener) mq.addEventListener("change", relayout); else if (mq.addListener) mq.addListener(relayout);
     }
     if (document.fonts && document.fonts.load) document.fonts.load("8px 'Press Start 2P'").then(function () { render(); });
+    window.addEventListener("resize", function () { showTip(tip); });
 
     // attract mode while at least half the game is on screen and nobody has played yet
     if (!reduce && "IntersectionObserver" in window) {
