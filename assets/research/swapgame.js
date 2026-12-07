@@ -17,7 +17,7 @@
 
     /*HUBS*/
     var MAPW = 600, MAPH = 377;
-    var HUBXY = {"a": [55.6, 25.9, "Seattle", "SEA"], "c": [48.8, 224.5, "Los Angeles", "LA"], "d": [346.2, 88.5, "Minneapolis", "MSP"], "e": [299.8, 183.7, "Kansas City", "KC"], "f": [280.1, 278.1, "Dallas", "DAL"], "g": [539.2, 132.2, "New York", "NYC"], "i": [442.3, 250.7, "Atlanta", "ATL"]};
+    var HUBXY = {"a": [55.6, 25.9, "Seattle", "SEA"], "c": [48.8, 224.5, "Los Angeles", "LA"], "d": [346.2, 88.5, "Minneapolis", "MSP"], "e": [299.8, 183.7, "Kansas City", "KC"], "f": [262.8, 294.7, "Dallas", "DAL"], "g": [539.2, 132.2, "New York", "NYC"], "i": [455.6, 254.1, "Atlanta", "ATL"]};
     /*END HUBS*/
     /*PIXMAP*/
     var CELL = 6;
@@ -41,15 +41,15 @@
     // so paired and opposite trips separate.
     var TRIPS = [
         ["c", "a", "T", 0.10, 0.5],                            // LA -> Seattle
-        ["a", "d", "T", -0.07, 0.34],                          // Seattle -> Minneapolis
+        ["a", "d", "T", -0.07, 0.25],                          // Seattle -> Minneapolis
         ["d", "e", "L", 0.42, 0.3, true], ["d", "e", "L", -0.42, 0.7],    // Minneapolis -> Kansas City (x2)
         ["e", "f", "T", 0.42, 0.3], ["e", "f", "T", -0.42, 0.7, true],    // Kansas City -> Dallas (x2)
         ["f", "c", "L", 0.08, 0.5],                            // Dallas -> LA
         ["f", "i", "T", -0.10, 0.5],                           // Dallas -> Atlanta
         ["i", "g", "L", -0.10, 0.5],                           // Atlanta -> New York
-        ["g", "d", "L", 0.08, 0.5],                            // New York -> Minneapolis
-        ["d", "a", "L", -0.10, 0.62],                          // Minneapolis -> Seattle
-        ["a", "d", "L", -0.22, 0.56]                           // Seattle -> Minneapolis (second trip)
+        ["g", "d", "L", 0.08, 0.6],                            // New York -> Minneapolis
+        ["d", "a", "L", -0.10, 0.4],                           // Minneapolis -> Seattle
+        ["a", "d", "L", -0.22, 0.5]                            // Seattle -> Minneapolis (second trip)
     ];
     var STORY = [0, 1, 10, 11, 8, 9, 2, 3, 4, 5, 6, 7];     // order in which a plan's swaps are shown
     var INIT = TRIPS.map(function (t) { return t[2]; });
@@ -160,7 +160,7 @@
 
     // per-layout knobs: k = trailer scale, hk = city marker/label scale. Every city tag sits
     // above and to the left of its marker.
-    var LAYOUTS = { wide: { k: 1.5, hk: 1.25 }, narrow: { k: 2.0, hk: 1.7 } };
+    var LAYOUTS = { wide: { k: 1.5, hk: 1.25 }, narrow: { k: 1.75, hk: 1.55 } };
 
     // ---- build the playfield ------------------------------------------------------------
     var svg = root.querySelector("svg");

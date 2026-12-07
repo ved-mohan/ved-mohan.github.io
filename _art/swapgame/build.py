@@ -38,9 +38,9 @@ HUBS = {   # id: (name, code, lon, lat)
     "c": ("Los Angeles", "LA", -118.24, 34.05),
     "d": ("Minneapolis", "MSP", -92.0, 45.6),      # nudged NE: room around the Kansas City corridor
     "e": ("Kansas City", "KC", -96.6, 39.0),       # nudged W
-    "f": ("Dallas", "DAL", -98.2, 32.4),          # nudged W
+    "f": ("Dallas", "DAL", -99.6, 31.2),          # nudged SW: longer KC routes, away from ATL
     "g": ("New York", "NYC", -74.01, 40.71),
-    "i": ("Atlanta", "ATL", -84.39, 33.75),
+    "i": ("Atlanta", "ATL", -83.3, 33.4),         # nudged E
 }
 
 # Albers equal-area conic, USGS lower-48 parameters
