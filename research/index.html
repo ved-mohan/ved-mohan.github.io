@@ -8,15 +8,35 @@ description: "Research by Ved Mohan: fair, ML-accelerated optimization for logis
 
 <article class="post" id="fair-substitution">
     <h2><a href="https://arxiv.org/abs/2511.18269">A Fair OR&ndash;ML Framework for Resource Substitution in Large-Scale Networks</a></h2>
-    <p class="meta"><strong>Ved Mohan</strong>, El Mehdi Er Raqabi, Pascal Van Hentenryck &middot; Under revision at <em>Transportation Science</em></p>
+    <p class="meta"><strong>Ved Mohan</strong>, El Mehdi Er Raqabi, Pascal Van Hentenryck &middot; Accepted at <em>Transportation Science</em></p>
     <p>Swapping equipment on already-scheduled trips to fix freight imbalances, fairly across zones. ML cuts model size by 80% and solve time by 90%, with the same optimum.</p>
-    <p class="links"><a href="https://arxiv.org/abs/2511.18269">arXiv</a> <a href="https://arxiv.org/pdf/2511.18269">PDF</a></p>
-    <figure class="netmap">
-        <img id="netmap" src="/assets/research/fairsub-network-final.webp" width="1100" height="619"
-             alt="Map of the lower 48 with about 1,700 freight locations, the lanes between them, and 46 colored zones.">
-        <button type="button" class="play" id="netmap-play">&#9654; Play</button>
-        <figcaption>About 1,700 locations, 46 zones.</figcaption>
+    <p class="links"><a href="https://arxiv.org/abs/2511.18269">arXiv</a></p>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&amp;family=VT323&amp;display=swap">
+    <figure class="swapgame" id="swapgame" aria-label="Arcade puzzle: balance a freight network with as few trailer swaps as possible, without overloading any zone">
+        <div class="sg-screen">
+            <div class="sg-score">
+                <div class="sg-m sg-m-you"><span data-s="youl">YOUR SWAPS</span><b data-s="you">0</b></div>
+                <div class="sg-m sg-m-best"><span>CPU BEST</span><b data-s="best">6</b></div>
+                <div class="sg-m sg-m-imb"><span>IMBALANCE</span><b data-s="imb">12</b></div>
+            </div>
+            <p class="sg-goal">Balance the network with as few swaps as possible, without overloading any zone.</p>
+            <p class="sg-hint" aria-live="polite">Tap a city to see what it needs. Tap a trailer to swap it.</p>
+            <div class="sg-mapbox">
+                <svg viewBox="0 0 600 377" role="group" aria-label="Blocky map of the lower 48 in three zones, West, Central and East: seven cities linked by twelve scheduled truck trips"></svg>
+                <button type="button" class="sg-start" data-a="start">PRESS START</button>
+                <div class="sg-flash" aria-hidden="true">BALANCED!</div>
+            </div>
+            <div class="sg-desks"></div>
+            <p class="sg-status" aria-live="polite"></p>
+            <div class="sg-ctrl">
+                <button type="button" data-a="undo">UNDO</button>
+                <button type="button" data-a="reset">RESET</button>
+                <button type="button" data-a="cpu" class="sg-quiet">SHOW CPU SOLUTION</button>
+            </div>
+        </div>
+        <p class="sg-sr sr-only" aria-live="polite"></p>
     </figure>
+    <script src="/assets/research/swapgame.js?v=20261207b" defer></script>
 </article>
 
 <article class="post" id="reopt-llm">
@@ -31,23 +51,42 @@ description: "Research by Ved Mohan: fair, ML-accelerated optimization for logis
     </figure>
 </article>
 
+<nav class="paper-rail" aria-label="Papers on this page">
+    <a href="#fair-substitution">Fair resource substitution</a>
+    <a href="#reopt-llm">Re-optimization with LLMs</a>
+</nav>
+<a class="next-paper" href="#reopt-llm" hidden>Next paper &darr;</a>
+
 <script>
 (function () {
-    // Show the finished map; play the build once on request (no endless loop).
-    var img = document.getElementById("netmap"), btn = document.getElementById("netmap-play");
-    var still = img.getAttribute("src"), stillAlt = img.alt, timer = null;
-    function stop() {
-        clearTimeout(timer); img.src = still; img.alt = stillAlt;
-        btn.innerHTML = "&#9654; Play"; btn.setAttribute("aria-pressed", "false");
+    // The swap game is tall: a side rail (wide screens) and a "next paper" button (narrow screens)
+    // jump between papers, and the rail marks the paper you are reading.
+    var posts = [].slice.call(document.querySelectorAll("article.post"));
+    var rail = [].slice.call(document.querySelectorAll(".paper-rail a"));
+    var next = document.querySelector(".next-paper");
+    var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function go(ev) {
+        var t = document.querySelector(this.getAttribute("href"));
+        if (!t) return;
+        ev.preventDefault();
+        t.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+        history.replaceState(null, "", this.getAttribute("href"));
+        if (window.track) track("#research/jump-" + t.id, "Jumped to " + t.id);
     }
-    btn.setAttribute("aria-pressed", "false");
-    btn.addEventListener("click", function () {
-        if (btn.getAttribute("aria-pressed") === "true") return stop();
-        img.src = "/assets/research/fairsub-network.webp?" + Date.now();
-        img.alt = "Animation: locations appear, lanes connect them, and the network splits into 6, then 16, then 46 zones.";
-        btn.innerHTML = "&#9632; Stop"; btn.setAttribute("aria-pressed", "true");
-        timer = setTimeout(stop, 8200);
-        if (window.track) track("#research/play-map", "Played network map");
-    });
+    rail.concat([next]).forEach(function (a) { a.addEventListener("click", go); });
+    function update() {
+        var mid = window.innerHeight * 0.35, cur = 0;
+        posts.forEach(function (p, i) { if (p.getBoundingClientRect().top <= mid) cur = i; });
+        rail.forEach(function (a, i) { if (i === cur) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
+        var n = posts[cur + 1];
+        // step aside while the game's buttons are near the bottom of the screen
+        var ctrl = document.querySelector(".sg-ctrl"), r = ctrl && ctrl.getBoundingClientRect();
+        var clash = r && r.bottom > window.innerHeight - 80 && r.top < window.innerHeight;
+        next.hidden = !n || clash || n.getBoundingClientRect().top < window.innerHeight * 0.9;
+        if (n) next.setAttribute("href", "#" + n.id);
+    }
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    update();
 })();
 </script>
