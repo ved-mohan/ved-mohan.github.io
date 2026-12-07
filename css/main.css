@@ -751,6 +751,10 @@ nav a[aria-current="page"] {
 .sg-markercore { fill: #12101a; }
 .sg-plate { fill: #12101a; opacity: 0.9; }
 .sg-city:hover .sg-plate, .sg-city:focus-visible .sg-plate { fill: #2c2838; opacity: 1; }
+/* the selected city: yellow marker, glowing */
+.sg-city.is-sel { filter: url(#sg-aura-hot); }
+.sg-city.is-sel .sg-marker { fill: var(--yellow); }
+.sg-city.is-sel .sg-plate { fill: #2c2838; opacity: 1; }
 .sg-code { fill: var(--cream); }
 .sg-num.is-bad { fill: var(--red); }
 .sg-num.is-ok { fill: var(--green); }

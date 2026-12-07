@@ -17,7 +17,7 @@
 
     /*HUBS*/
     var MAPW = 600, MAPH = 377;
-    var HUBXY = {"a": [55.6, 25.9, "Seattle", "SEA"], "c": [48.8, 224.5, "Los Angeles", "LA"], "d": [333.8, 97.8, "Minneapolis", "MSP"], "e": [321.9, 182.2, "Kansas City", "KC"], "f": [296.9, 272.9, "Dallas", "DAL"], "g": [539.2, 132.2, "New York", "NYC"], "i": [442.3, 250.7, "Atlanta", "ATL"]};
+    var HUBXY = {"a": [55.6, 25.9, "Seattle", "SEA"], "c": [48.8, 224.5, "Los Angeles", "LA"], "d": [346.2, 88.5, "Minneapolis", "MSP"], "e": [299.8, 183.7, "Kansas City", "KC"], "f": [280.1, 278.1, "Dallas", "DAL"], "g": [539.2, 132.2, "New York", "NYC"], "i": [442.3, 250.7, "Atlanta", "ATL"]};
     /*END HUBS*/
     /*PIXMAP*/
     var CELL = 6;
@@ -37,17 +37,19 @@
     var ZTILE = ["#3f7fa8", "#8a6fd0", "#c4873a"];          // dispatcher tiles and zone names
     // trips: from, to, initial type (L = one 53' trailer, T = two 28' trailers),
     // side offset of a parallel lane, trailer position along the route, locked (load needs that trailer)
+    // bend = how far the route curves off the straight line (share of its length; the sign picks the side),
+    // so paired and opposite trips separate.
     var TRIPS = [
-        ["c", "a", "T", 0, 0.5],                              // LA -> Seattle
-        ["a", "d", "T", -13, 0.28],                           // Seattle -> Minneapolis
-        ["d", "e", "L", -11, 0.25, true], ["d", "e", "L", 11, 0.75],   // Minneapolis -> Kansas City (x2)
-        ["e", "f", "T", -11, 0.25], ["e", "f", "T", 11, 0.75, true],   // Kansas City -> Dallas (x2)
-        ["f", "c", "L", 0, 0.5],                              // Dallas -> LA
-        ["f", "i", "T", 0, 0.5],                              // Dallas -> Atlanta
-        ["i", "g", "L", 0, 0.5],                              // Atlanta -> New York
-        ["g", "d", "L", 0, 0.5],                              // New York -> Minneapolis
-        ["d", "a", "L", 0, 0.5],                              // Minneapolis -> Seattle
-        ["a", "d", "L", 13, 0.72]                             // Seattle -> Minneapolis (second trip)
+        ["c", "a", "T", 0.10, 0.5],                            // LA -> Seattle
+        ["a", "d", "T", -0.07, 0.34],                          // Seattle -> Minneapolis
+        ["d", "e", "L", 0.42, 0.3, true], ["d", "e", "L", -0.42, 0.7],    // Minneapolis -> Kansas City (x2)
+        ["e", "f", "T", 0.42, 0.3], ["e", "f", "T", -0.42, 0.7, true],    // Kansas City -> Dallas (x2)
+        ["f", "c", "L", 0.08, 0.5],                            // Dallas -> LA
+        ["f", "i", "T", -0.10, 0.5],                           // Dallas -> Atlanta
+        ["i", "g", "L", -0.10, 0.5],                           // Atlanta -> New York
+        ["g", "d", "L", 0.08, 0.5],                            // New York -> Minneapolis
+        ["d", "a", "L", -0.10, 0.62],                          // Minneapolis -> Seattle
+        ["a", "d", "L", -0.22, 0.56]                           // Seattle -> Minneapolis (second trip)
     ];
     var STORY = [0, 1, 10, 11, 8, 9, 2, 3, 4, 5, 6, 7];     // order in which a plan's swaps are shown
     var INIT = TRIPS.map(function (t) { return t[2]; });
@@ -140,6 +142,14 @@
         var p = function (h, i) { return parseInt(h.substr(1 + 2 * i, 2), 16); };
         return "#" + [0, 1, 2].map(function (i) { return ("0" + Math.round(p(a, i) + (p(b, i) - p(a, i)) * t).toString(16)).slice(-2); }).join("");
     }
+    function bez(p0, c, p2, t) {
+        var u = 1 - t;
+        return [u * u * p0[0] + 2 * u * t * c[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * c[1] + t * t * p2[1]];
+    }
+    function toward(p, q, d) {
+        var dx = q[0] - p[0], dy = q[1] - p[1], L = Math.sqrt(dx * dx + dy * dy) || 1;
+        return [p[0] + dx / L * d, p[1] + dy / L * d];
+    }
     function city(k) { return HUBXY[k][2]; }
     function plateW(k) { return (HUBXY[k][3].length + 2) * 8 + 8; }   // tag: code, space, number
     function code(k) { return HUBXY[k][3]; }
@@ -199,12 +209,11 @@
         TRIPS.forEach(function (tr) {
             var p = HUBXY[tr[0]], q = HUBXY[tr[1]];
             var dx = q[0] - p[0], dy = q[1] - p[1], L = Math.sqrt(dx * dx + dy * dy);
-            var off = tr[3] * (narrow ? 1.45 : 1);
-            var ox = -dy / L * off, oy = dx / L * off;         // parallel trips sit side by side
-            var a = [p[0] + ox + dx / L * 9 * hk, p[1] + oy + dy / L * 9 * hk];
-            var b = [q[0] + ox - dx / L * 10 * hk, q[1] + oy - dy / L * 10 * hk];
-            paths.push(el("path", { d: "M" + a + " L" + b, "class": "sg-trip", "marker-end": "url(#sg-arrow)" }, svg));
-            tr.pos = [a[0] + (b[0] - a[0]) * tr[4], a[1] + (b[1] - a[1]) * tr[4]];
+            // a gentle curve; paired and opposite trips bend apart
+            var c = [(p[0] + q[0]) / 2 - dy / L * tr[3] * L, (p[1] + q[1]) / 2 + dx / L * tr[3] * L];
+            var a = toward(p, c, 9 * hk), b = toward(q, c, 10 * hk);
+            paths.push(el("path", { d: "M" + a + " Q" + c + " " + b, "class": "sg-trip", "marker-end": "url(#sg-arrow)" }, svg));
+            tr.pos = bez(a, c, b, tr[4]);
         });
 
         TRIPS.forEach(function (tr, j) {
@@ -256,7 +265,7 @@
         var hovered = null;
         svg.onclick = function (ev) {
             var t = twoStep ? nearest(ev, 60 * k, 60 * k) : nearest(ev, 24 * k, 20 * hk);
-            if (!t) { sel = -1; pin(null); setHot([]); }
+            if (!t) { sel = -1; selCity = null; markCity(null); pin(null); setHot([]); }
             else if (t.city) selectCity(t.city);
             else tapTrip(t.trip);
         };
@@ -421,11 +430,14 @@
             (miss.length ? (extra.length ? "," : "") + " " + miss.join(" and ") + " missing" : "") + ". Swap a trailer in or out of it.";
     }
     function routesOf(h) { var r = []; TRIPS.forEach(function (tr, j) { if (tr[0] === h || tr[1] === h) r.push(j); }); return r; }
-    function showCity(h) { if (demoOn || twoStep) return; setHot(routesOf(h)); showTip({ html: cityText(h), at: cityAt(h) }); }
+    var selCity = null;
+    function markCity(h) { Object.keys(hubs).forEach(function (k) { hubs[k].g.classList.toggle("is-sel", k === h); }); }
+    function showCity(h) { if (demoOn || twoStep) return; markCity(h); setHot(routesOf(h)); showTip({ html: cityText(h), at: cityAt(h) }); }
     function selectCity(h) {
         if (demoOn) return;
         sel = -1;
         touched = true; track("city");
+        selCity = h; markCity(h);
         setHot(routesOf(h)); pin(cityText(h), cityAt(h));
     }
     function tripText(j, again) {
@@ -434,8 +446,9 @@
             : city(tr[0]) + " to " + city(tr[1]) + ": " + ICON[types[j]] + (again ? ". Tap again for " : ". Tap to swap to ") + ICON[types[j] === "L" ? "T" : "L"] + ".";
     }
     function showTrip(j) { if (demoOn || twoStep) return; setHot([j]); showTip({ html: tripText(j), at: tripAt(j) }); }
-    function unhover() { if (demoOn || twoStep) return; setHot(tip ? hot : []); showTip(tip); }
+    function unhover() { if (demoOn || twoStep) return; markCity(selCity); setHot(tip ? hot : []); showTip(tip); }
     function tapTrip(j) {
+        selCity = null; markCity(null);
         if (twoStep && sel !== j) {                 // first tap: select (glow + highlighted route + hint)
             touched = true; sel = j;
             setHot([j]); pin(tripText(j, true), tripAt(j));
@@ -488,7 +501,8 @@
     }
     function reset() {
         run++; mode = "play"; clear(truckLayer);
-        types = INIT.slice(); history = []; ledger = []; wasWon = false; sel = -1;
+        types = INIT.slice(); history = []; ledger = []; wasWon = false; sel = -1; selCity = null;
+        if (hubs) markCity(null);
         S.flash.classList.remove("is-on");
         setHot([]); render(); pin(null);
     }

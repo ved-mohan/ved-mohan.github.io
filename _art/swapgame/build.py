@@ -36,9 +36,9 @@ SKIP = {"Alaska", "Hawaii", "Puerto Rico"}
 HUBS = {   # id: (name, code, lon, lat)
     "a": ("Seattle", "SEA", -122.33, 47.61),
     "c": ("Los Angeles", "LA", -118.24, 34.05),
-    "d": ("Minneapolis", "MSP", -93.27, 44.98),
-    "e": ("Kansas City", "KC", -94.58, 39.10),
-    "f": ("Dallas", "DAL", -96.80, 32.78),
+    "d": ("Minneapolis", "MSP", -92.0, 45.6),      # nudged NE: room around the Kansas City corridor
+    "e": ("Kansas City", "KC", -96.6, 39.0),       # nudged W
+    "f": ("Dallas", "DAL", -98.2, 32.4),          # nudged W
     "g": ("New York", "NYC", -74.01, 40.71),
     "i": ("Atlanta", "ATL", -84.39, 33.75),
 }
