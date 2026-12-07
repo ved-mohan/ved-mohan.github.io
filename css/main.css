@@ -704,13 +704,18 @@ nav a[aria-current="page"] {
     background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.008) 0 1px, transparent 1px 3px);
 }
 
-/* scoreboard: your swaps first and biggest; the CPU benchmark second; imbalance as one coloured number */
-.sg-score { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 12px; align-items: end; }
-.sg-m span { display: block; font-size: 24px; line-height: 1; color: var(--soft); margin-bottom: 6px; letter-spacing: 1px; }
-.sg-m b { font-family: var(--pixel); font-weight: 400; line-height: 1; }
-.sg-m-you b { font-size: 32px; color: var(--cream); }
-.sg-m-best b { font-size: 18px; color: var(--yellow); }
-.sg-m-imb b { font-size: 24px; }
+/* scoreboard: two boxes, one idea each. Swaps = what you spend (vs the best possible);
+   imbalance = what is left to fix (goal 0). */
+.sg-score { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.sg-m { padding: 10px 14px 12px; background: #1a1726; border: 2px solid #2c2838; border-radius: 4px; }
+.sg-m span { display: block; font-size: 24px; line-height: 1; color: var(--soft); margin-bottom: 8px; letter-spacing: 1px; }
+.sg-row { display: flex; align-items: baseline; gap: 14px; }
+.sg-m b { font-family: var(--pixel); font-weight: 400; font-size: 30px; line-height: 1; color: var(--cream); }
+.sg-m em { font-style: normal; font-size: 24px; line-height: 1; color: var(--soft); }
+.sg-m em i { font-style: normal; font-family: var(--pixel); font-size: 16px; }
+.sg-m-swaps em i { color: var(--yellow); }
+.sg-m-swaps.is-best b, .sg-m-swaps .is-best b { color: var(--yellow); }
+.sg-m-imb em i { color: var(--green); }
 .sg-m-imb b.is-bad { color: var(--red); }
 .sg-m-imb b.is-ok { color: var(--green); }
 
@@ -817,28 +822,30 @@ nav a[aria-current="page"] {
     .swapgame { width: auto; margin: 0.75rem -1.25rem 0.75rem; }
     .sg-mapbox { margin: 6px -8px 0; }
     .sg-levels { margin-bottom: 6px; gap: 4px; }
-    .sg-levels button { font-size: 18px; min-height: 36px; padding: 2px 4px; }
-    .sg-info { font-size: 19px; margin-top: 4px; }
+    .sg-levels button { font-size: 17px; min-height: 32px; padding: 2px 4px; }
+    .sg-info { font-size: 18px; margin-top: 4px; }
     .sg-screen { padding: 8px 8px 8px; border-width: 2px; border-radius: 4px; }
     .sg-long { display: none; }
     .sg-short { display: inline; }
     .sg-score { gap: 6px; }
-    .sg-m span { font-size: 17px; margin-bottom: 3px; }
-    .sg-m-you b { font-size: 22px; }
-    .sg-m-best b { font-size: 14px; }
-    .sg-m-imb b { font-size: 18px; }
-    .sg-goal { margin: 0 0 6px; font-size: 21px; }
+    .sg-m { padding: 5px 8px 6px; }
+    .sg-m span { font-size: 16px; margin-bottom: 3px; }
+    .sg-row { gap: 8px; }
+    .sg-m b { font-size: 20px; }
+    .sg-m em { font-size: 18px; }
+    .sg-m em i { font-size: 12px; }
+    .sg-goal { margin: 0 0 6px; font-size: 19px; }
     .sg-goal { min-height: 2.2em; }
     .sg-desks { gap: 6px; margin-top: 8px; }
-    .sg-desk { padding: 6px 2px 6px; border-top-width: 3px; }
-    .sg-desk .sg-face { width: 36px; height: 36px; margin-bottom: 3px; }
+    .sg-desk { padding: 5px 2px 5px; border-top-width: 3px; }
+    .sg-desk .sg-face { width: 32px; height: 32px; margin-bottom: 3px; }
     .sg-dname { font-size: 8px; }
     .sg-dswaps { margin-top: 3px; font-size: 18px; white-space: nowrap; }
     .sg-dswaps b { font-size: 12px; margin-right: 3px; }
     .sg-bar { margin: 4px 0 0; gap: 2px; }
     .sg-bar i { width: 8px; height: 7px; }
     .sg-dlist { display: none; }
-    .sg-status { margin: 8px 0 2px; font-size: 19px; min-height: 2.2em; }
+    .sg-status { margin: 6px 0 0; font-size: 18px; min-height: 2.2em; }
     .sg-start { font-size: 11px; white-space: nowrap; padding: 12px 14px; }
     .sg-flash { font-size: 16px; }
     .sg-ctrl { flex-wrap: nowrap; gap: 8px; margin-top: 6px; }

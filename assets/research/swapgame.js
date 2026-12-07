@@ -376,6 +376,7 @@
         var cpu = mode !== "play";
         if (level === 1) { S.youl.textContent = cpu ? "CPU SWAPS" : "YOUR SWAPS"; S.you.textContent = c; S.best.textContent = EFF.c; }
         else { S.youl.textContent = cpu ? "CPU BUSIEST ZONE" : "BUSIEST ZONE"; S.you.textContent = b; S.best.textContent = FAIR.b; }
+        S.you.parentNode.classList.toggle("is-best", I === 0 && +S.you.textContent <= +S.best.textContent);
         S.imb.textContent = I;
         S.imb.className = I === 0 ? "is-ok" : "is-bad";
 
@@ -384,15 +385,15 @@
         if (mode === "cpu" && run === cpuRun && cpuBusy) st = "CPU is playing...";
         else if (I !== 0) st = off.length + (off.length === 1 ? " city" : " cities") + " off balance.";
         else if (level === 1) {
-            var who = b === c ? " " + busy + " did all " + c + "." : "";
-            st = (cpu ? "CPU: " + c + " swaps, the fewest possible." :
-                c === EFF.c ? "Balanced in " + c + " swaps, the fewest possible." : "Balanced in " + c + " swaps. The CPU needs only " + EFF.c + ".") + who;
+            var who = b === c ? " " + busy + " had to make all " + c + "." : "";
+            st = (cpu ? "CPU: the fewest swaps (" + c + ")." :
+                c === EFF.c ? "Balanced with the fewest swaps (" + c + ")." : "Balanced in " + c + " swaps. The CPU needs only " + EFF.c + ".") + who;
             tone = "good";
         } else if (b <= FAIR.b) {
-            st = cpu ? "CPU: busiest zone " + b + " swaps, " + c + " in all." :
-                "Work shared: busiest zone " + b + " swaps." + (c === FAIR.c ? " Perfect!" : " The CPU uses " + FAIR.c + " in all.");
+            st = cpu ? "CPU: no zone makes more than " + b + " swaps (" + c + " in all)." :
+                "Work shared: no zone makes more than " + b + " swaps." + (c === FAIR.c ? " Perfect!" : " The CPU uses " + FAIR.c + " in all.");
             tone = "good";
-        } else { st = "Balanced, but " + busy + " does " + (b === c ? "all " + c : b) + ". Share the work more."; tone = "bad"; }
+        } else { st = "Balanced, but " + busy + " has to make " + (b === c ? "all " + c : b) + " swaps. Share the work more."; tone = "bad"; }
         S.status.textContent = st;
         S.status.className = "sg-status" + (tone ? " is-" + tone : "");
 
@@ -417,7 +418,7 @@
         });
         if (!extra.length && !miss.length) return city(h) + " is balanced: what arrives, leaves.";
         return city(h) + ":" + (extra.length ? " " + extra.join(" and ") + " extra" : "") +
-            (miss.length ? (extra.length ? "," : "") + " " + miss.join(" and ") + " missing" : "") + ". Swap on a lit route.";
+            (miss.length ? (extra.length ? "," : "") + " " + miss.join(" and ") + " missing" : "") + ". Swap a trailer in or out of it.";
     }
     function routesOf(h) { var r = []; TRIPS.forEach(function (tr, j) { if (tr[0] === h || tr[1] === h) r.push(j); }); return r; }
     function showCity(h) { if (demoOn || twoStep) return; setHot(routesOf(h)); showTip({ html: cityText(h), at: cityAt(h) }); }
@@ -435,7 +436,7 @@
     function showTrip(j) { if (demoOn || twoStep) return; setHot([j]); showTip({ html: tripText(j), at: tripAt(j) }); }
     function unhover() { if (demoOn || twoStep) return; setHot(tip ? hot : []); showTip(tip); }
     function tapTrip(j) {
-        if (twoStep && sel !== j) {                 // first tap: select (glow + lit route + hint)
+        if (twoStep && sel !== j) {                 // first tap: select (glow + highlighted route + hint)
             touched = true; sel = j;
             setHot([j]); pin(tripText(j, true), tripAt(j));
             return;
@@ -498,9 +499,9 @@
         wasWon = won;
         if (won && level === 1) {
             tabs[1].classList.add("is-next");
-            pin((r.b === r.c ? "Fewest swaps, but " + busy + " did all " + r.c + ". " : "") + "Now try level 2: share the work.");
-        } else if (won) pin("The fairest split there is: no zone does more than " + FAIR.b + ".");
-        else if (r.I === 0) pin("Balanced, but " + busy + " still does " + r.b + ". Move work to the other zones.");
+            pin((r.b === r.c ? busy + " had to make every swap. " : "") + "Now try level 2: share the work.");
+        } else if (won) pin("The fairest split there is: no zone makes more than " + FAIR.b + " swaps.");
+        else if (r.I === 0) pin(busy + " still has to make " + r.b + " swaps. Move work to the other zones.");
         else {
             var x = net(types), worst = null;
             Object.keys(x).forEach(function (h) { if (hubImb(x[h]) && (!worst || hubImb(x[h]) > hubImb(x[worst]))) worst = h; });
