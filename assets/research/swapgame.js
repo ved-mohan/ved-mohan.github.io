@@ -32,8 +32,8 @@
     var ZONE = { a: 1, c: 1, d: 2, e: 2, f: 2, g: 3, i: 3 };
     var ZNAME = ["WEST", "CENTRAL", "EAST"], ZWORD = ["West", "Central", "East"];
     var ZACC = ["acc_west", "acc_central", "acc_east"];
-    // playfield colours, darkened and desaturated so trailers and routes stand out: idle -> loaded
-    var ZCOL = [["#16212a", "#21384a"], ["#1d1928", "#33294f"], ["#241f18", "#46381f"]];
+    // playfield colours: rich but dark enough that trailers and routes stand out: idle -> loaded
+    var ZCOL = [["#1d3a50", "#2c5f86"], ["#2d2450", "#4c3b8f"], ["#3e2f14", "#74521d"]];
     var ZTILE = ["#3f7fa8", "#8a6fd0", "#c4873a"];          // dispatcher tiles and zone names
     // trips: from, to, initial type (L = one 53' trailer, T = two 28' trailers),
     // side offset of a parallel lane, trailer position along the route, locked (load needs that trailer)
@@ -88,10 +88,9 @@
             if (!ok || imbalance(t) !== 0) continue;
             var z = work(t), c = sum(z), b = Math.max.apply(null, z);
             if (!EFF || c < EFF.c || (c === EFF.c && b < EFF.b)) EFF = { t: t, c: c, b: b, z: z };
-            if (b <= LIMIT && (!FAIR || c < FAIR.c)) FAIR = { t: t, c: c, b: b, z: z };
+            if (!FAIR || b < FAIR.b || (b === FAIR.b && c < FAIR.c)) FAIR = { t: t, c: c, b: b, z: z };
         }
     })();
-    var BEST = FAIR.c;
 
     // ---- drawing helpers ------------------------------------------------------------
     function el(name, attrs, parent) {
@@ -274,24 +273,32 @@
     }
 
     // ---- state ------------------------------------------------------------------------------
-    // mode: play | cpu (the board shows the CPU's plan) | demo (attract loop)
-    var types = INIT.slice(), mode = "play", run = 0, history = [], ledger = [], touched = false, wasWon = false;
+    // level 1: fewest swaps. level 2: share the work - the busiest zone does as few swaps as possible
+    // (the paper's fairness goal; no number is given away). mode: play | cpu | demo
+    var level = 1, types = INIT.slice(), mode = "play", run = 0, history = [], ledger = [], touched = false, wasWon = false;
     var demoOn = false, demoTimer = null, resumeDemo = false, started = false;
     var q = function (s) { return root.querySelector(s); };
     var S = { you: q("[data-s=you]"), youl: q("[data-s=youl]"), best: q("[data-s=best]"), imb: q("[data-s=imb]"),
-              status: q(".sg-status"), sr: q(".sg-sr"), flash: q(".sg-flash"),
-              callout: q(".sg-callout"), mapbox: q(".sg-mapbox"), tipsr: q(".sg-tipsr") };
+              status: q(".sg-status"), sr: q(".sg-sr"), flash: q(".sg-flash"), info: q(".sg-info"),
+              goal: q(".sg-goal"), tipsr: q(".sg-tipsr") };
     var btn = {};
     root.querySelectorAll("[data-a]").forEach(function (b) { btn[b.getAttribute("data-a")] = b; });
+    var tabs = root.querySelectorAll(".sg-levels button");
+    function plan() { return level === 1 ? EFF : FAIR; }
+    var GOALS = {
+        1: ["Level 1: balance every city with as few swaps as possible.", "Balance every city in as few swaps as you can."],
+        2: ["Level 2: balance it again, but share the work: keep the busiest zone's swaps as low as you can.",
+            "Balance it again, but keep the busiest zone's swaps low."]
+    };
 
-    // dispatchers: one column per zone - portrait, name, zone swaps, workload bar with the limit, their swaps
+    // dispatchers: one column per zone - portrait, name, zone swaps, workload bar, their swaps
     function mood(n) { return n <= 1 ? "happy" : n === 2 ? "ok" : "sad"; }
     var desks = ZNAME.map(function (name, i) {
         var d = document.createElement("div");
         d.className = "sg-desk";
         d.style.setProperty("--zc", ZTILE[i]);
         var cells = "";
-        for (var c = 0; c < BARCELLS; c++) cells += (c === LIMIT ? "<span class=\"sg-cap\" title=\"Capacity\"></span>" : "") + "<i></i>";
+        for (var c = 0; c < BARCELLS; c++) cells += "<i></i>";
         d.innerHTML = "<svg class=\"sg-face\" viewBox=\"0 0 " + SPR.face_ok[0].length + " " + SPR.face_ok.length + "\" aria-hidden=\"true\"></svg>" +
             "<div class=\"sg-dname\">" + name + "</div>" +
             "<div class=\"sg-dswaps\"><b>0</b> zone swaps</div>" +
@@ -301,30 +308,21 @@
         return { d: d, face: d.querySelector("svg"), n: d.querySelector("b"), cells: d.querySelectorAll(".sg-bar i"), list: d.querySelector("ul"), mood: "" };
     });
 
-    // the callout: rich text pinned next to the city or trailer you tapped (hover shows it briefly)
+    // the info line right under the map: what you tapped, in plain words and trailer icons.
+    // (The tapped trailer or city glows on the map, so nothing has to cover the map.)
+    var DEFAULT_INFO = "Tap a city to see what it needs. Tap a trailer to swap it.";
     var tip = null;
     function plain(html) {
         return html.replace(/<svg[^>]*aria-label="([^"]*)"[^>]*>[\s\S]*?<\/svg>/g, "$1").replace(/<[^>]+>/g, "");
     }
-    function showTip(t) {
-        var c = S.callout;
-        if (!t) { c.hidden = true; return; }
-        c.innerHTML = t.html; c.hidden = false;
-        var vb = svg.viewBox.baseVal, bw = S.mapbox.clientWidth, sc = bw / vb.width;
-        var px = (t.at[0] - vb.x) * sc, py = (t.at[1] - vb.y) * sc, w = c.offsetWidth, h = c.offsetHeight;
-        var left = Math.max(4, Math.min(bw - w - 4, px - w / 2)), above = py - h - 14 >= 0;
-        c.style.left = left + "px";
-        c.style.top = (above ? py - h - 14 : py + 16) + "px";
-        c.style.setProperty("--ax", Math.max(10, Math.min(w - 10, px - left)) + "px");
-        c.classList.toggle("is-below", !above);
-    }
-    function pin(html, at) {
-        tip = html ? { html: html, at: at } : null;
+    function showTip(t) { S.info.innerHTML = t ? t.html : DEFAULT_INFO; S.info.classList.toggle("is-on", !!t); }
+    function pin(html) {
+        tip = html ? { html: html } : null;
         showTip(tip);
         if (!demoOn) S.tipsr.textContent = html ? plain(html) : "";
     }
-    function tripAt(j) { return [TRIPS[j].pos[0], TRIPS[j].pos[1] - 8 * lay.k]; }
-    function cityAt(h) { return [HUBXY[h][0] - (plateW(h) / 2 + 2) * lay.hk, HUBXY[h][1] - 22 * lay.hk]; }
+    function tripAt() { return null; }
+    function cityAt() { return null; }
 
     function render() {
         var x = net(types), z = work(types), I = imbalance(types), c = sum(z), b = Math.max.apply(null, z);
@@ -354,9 +352,10 @@
             if (v) off.push(h);
         });
 
+        var tied = z.filter(function (v) { return v === b; }).length;
         desks.forEach(function (dk, i) {
-            var n = z[i], over = n > LIMIT, m = mood(n);
-            zoneG[i].setAttribute("fill", over ? "#3a1915" : mix(ZCOL[i][0], ZCOL[i][1], Math.min(1, n / LIMIT)));
+            var n = z[i], m = mood(n);
+            zoneG[i].setAttribute("fill", mix(ZCOL[i][0], ZCOL[i][1], Math.min(1, n / EFF.b)));
             if (dk.mood !== m) {
                 clear(dk.face);
                 sprite(dk.face, "face_" + m, 0, 0, { "#ff00ff": ZTILE[i] });
@@ -364,8 +363,8 @@
                 dk.mood = m; dk.d.setAttribute("data-mood", m);
             }
             dk.n.textContent = n;
-            dk.d.classList.toggle("is-over", over);
-            Array.prototype.forEach.call(dk.cells, function (cell, ci) { cell.className = ci < n ? (ci < LIMIT ? "on" : "over") : ""; });
+            dk.d.classList.toggle("is-busiest", n > 0 && n === b && tied < 3);
+            Array.prototype.forEach.call(dk.cells, function (cell, ci) { cell.className = ci < n ? "on" : ""; });
             var mine = ledger.filter(function (j) { return ZONE[TRIPS[j][0]] - 1 === i; });
             var shown = mine.length > 4 ? mine.slice(0, 3) : mine;
             dk.list.innerHTML = shown.map(function (j) {
@@ -373,28 +372,32 @@
             }).join("") + (mine.length > 4 ? "<li>+" + (mine.length - 3) + " more</li>" : "");
         });
 
-        // scoreboard: your swaps (biggest), the CPU's best within capacity, and the imbalance
-        S.youl.textContent = mode === "play" ? "YOUR SWAPS" : "CPU SWAPS";
-        S.you.textContent = c;
-        S.best.textContent = BEST;
+        // scoreboard. Level 1: your swaps vs the CPU's fewest. Level 2: your busiest zone vs the CPU's.
+        var cpu = mode !== "play";
+        if (level === 1) { S.youl.textContent = cpu ? "CPU SWAPS" : "YOUR SWAPS"; S.you.textContent = c; S.best.textContent = EFF.c; }
+        else { S.youl.textContent = cpu ? "CPU BUSIEST ZONE" : "BUSIEST ZONE"; S.you.textContent = b; S.best.textContent = FAIR.b; }
         S.imb.textContent = I;
         S.imb.className = I === 0 ? "is-ok" : "is-bad";
 
         // one status line under the dispatchers
-        var busy = ZWORD[z.indexOf(b)], st;
+        var busy = ZWORD[z.indexOf(b)], st, tone = "";
         if (mode === "cpu" && run === cpuRun && cpuBusy) st = "CPU is playing...";
-        else if (I === 0 && b <= LIMIT) st = mode === "play" ? "Balanced, all zones within capacity. " +
-            (c === BEST ? "Perfect!" : "The CPU needs only " + BEST + ".") :
-            "CPU solution: " + c + " swaps, " + b + " per zone.";
-        else if (I === 0) st = b === c ? "Balanced in " + c + " swaps, but " + busy + " did all " + c + ". Over capacity." :
-            "Balanced, but " + busy + " is over capacity (" + b + " swaps).";
-        else if (b > LIMIT) st = busy + " is over capacity: " + b + " swaps.";
-        else st = off.length + (off.length === 1 ? " city" : " cities") + " off balance.";
+        else if (I !== 0) st = off.length + (off.length === 1 ? " city" : " cities") + " off balance.";
+        else if (level === 1) {
+            var who = b === c ? " " + busy + " did all " + c + "." : "";
+            st = (cpu ? "CPU: " + c + " swaps, the fewest possible." :
+                c === EFF.c ? "Balanced in " + c + " swaps, the fewest possible." : "Balanced in " + c + " swaps. The CPU needs only " + EFF.c + ".") + who;
+            tone = "good";
+        } else if (b <= FAIR.b) {
+            st = cpu ? "CPU: busiest zone " + b + " swaps, " + c + " in all." :
+                "Work shared: busiest zone " + b + " swaps." + (c === FAIR.c ? " Perfect!" : " The CPU uses " + FAIR.c + " in all.");
+            tone = "good";
+        } else { st = "Balanced, but " + busy + " does " + (b === c ? "all " + c : b) + ". Share the work more."; tone = "bad"; }
         S.status.textContent = st;
-        S.status.className = "sg-status" + (I === 0 && b <= LIMIT ? " is-good" : b > LIMIT ? " is-bad" : "");
+        S.status.className = "sg-status" + (tone ? " is-" + tone : "");
 
         btn.undo.disabled = mode !== "play" || !history.length;
-        if (!demoOn) S.sr.textContent = st + " Network imbalance " + I + ". Your swaps " + c + "; CPU best " + BEST + "." +
+        if (!demoOn) S.sr.textContent = st + " Network imbalance " + I + ". Your swaps " + c + "; busiest zone " + b + "." +
             " Zone swaps: West " + z[0] + ", Central " + z[1] + ", East " + z[2] + ".";
         return { I: I, c: c, b: b, z: z };
     }
@@ -421,7 +424,7 @@
     function selectCity(h) {
         if (demoOn) return;
         sel = -1;
-        touched = true;
+        touched = true; track("city");
         setHot(routesOf(h)); pin(cityText(h), cityAt(h));
     }
     function tripText(j, again) {
@@ -476,6 +479,7 @@
     function track(a) {
         if (seen[a] || !window.track) return;
         seen[a] = 1; window.track("#research/swapgame-" + a, "Swap game: " + a);
+        if (a !== "view" && !seen.play) { seen.play = 1; window.track("#research/swapgame-play", "Swap game: played"); }
     }
     function celebrate() {
         if (reduce) return;
@@ -484,19 +488,23 @@
     function reset() {
         run++; mode = "play"; clear(truckLayer);
         types = INIT.slice(); history = []; ledger = []; wasWon = false; sel = -1;
+        S.flash.classList.remove("is-on");
         setHot([]); render(); pin(null);
     }
     function afterMove() {
-        var r = render();
-        var won = r.I === 0 && r.b <= LIMIT;
-        if (won && !wasWon) { celebrate(); track("win"); }
+        var r = render(), busy = ZWORD[r.z.indexOf(r.b)];
+        var won = r.I === 0 && (level === 1 || r.b <= FAIR.b);
+        if (won && !wasWon) { celebrate(); track("win" + level); if (r.c === plan().c) track("perfect" + level); }
         wasWon = won;
-        // contextual hint: what to look at next
-        if (won || r.b > LIMIT) pin(null);       // the status line and the dispatchers say it
+        if (won && level === 1) {
+            tabs[1].classList.add("is-next");
+            pin((r.b === r.c ? "Fewest swaps, but " + busy + " did all " + r.c + ". " : "") + "Now try level 2: share the work.");
+        } else if (won) pin("The fairest split there is: no zone does more than " + FAIR.b + ".");
+        else if (r.I === 0) pin("Balanced, but " + busy + " still does " + r.b + ". Move work to the other zones.");
         else {
             var x = net(types), worst = null;
             Object.keys(x).forEach(function (h) { if (hubImb(x[h]) && (!worst || hubImb(x[h]) > hubImb(x[worst]))) worst = h; });
-            if (worst) pin(city(worst) + " is off by " + hubImb(x[worst]) + ". Tap it to see why.", cityAt(worst)); else pin(null);
+            pin(worst ? city(worst) + " is off by " + hubImb(x[worst]) + ". Tap it to see why." : null);
         }
     }
     function userFlip(j) {
@@ -536,11 +544,17 @@
             if (reduce) next(); else setTimeout(next, 700);
         })();
     }
+    function setLevel(n) {
+        level = n;
+        tabs.forEach(function (t) { t.setAttribute("aria-selected", +t.getAttribute("data-l") === n ? "true" : "false"); t.classList.remove("is-next"); });
+        S.goal.innerHTML = "<span class=\"sg-long\">" + GOALS[n][0] + "</span><span class=\"sg-short\">" + GOALS[n][1] + "</span>";
+        reset();
+    }
     function showCpu() {
-        playPlan(FAIR, function () {
+        playPlan(plan(), function () {
             celebrate();
         });
-        track("cpu");
+        track("cpu" + level);
     }
 
     // ---- attract mode: the CPU plays the fewest-swaps plan (one zone overloaded), then the fair one ----
@@ -549,13 +563,15 @@
         started = true; resumeDemo = false; demoOn = true;
         root.classList.add("is-demo");
         S.status.setAttribute("aria-live", "off");
-        reset();
+        setLevel(1);
         var my = run;
         wait(my, 1500, function () {
             playPlan(EFF, function (m2) {
                 wait(m2, 3800, function () {
-                    playPlan(FAIR, function (m3) {
-                        wait(m3, 4200, demo);
+                    setLevel(2);
+                    var m3 = run;
+                    wait(m3, 1200, function () {
+                        playPlan(FAIR, function (m4) { wait(m4, 4200, demo); });
                     });
                 });
             });
@@ -566,11 +582,10 @@
         demoOn = false; clearTimeout(demoTimer);
         root.classList.remove("is-demo");
         S.status.setAttribute("aria-live", "polite");
-        reset();
-        track("start");
+        setLevel(1);
     }
     // during the demo, the first tap anywhere starts the game (and still counts if it was a trailer)
-    root.addEventListener("click", function () { started = true; resumeDemo = false; startGame(); }, true);
+    root.addEventListener("click", function () { started = true; resumeDemo = false; if (demoOn) track("start"); startGame(); }, true);
     root.addEventListener("keydown", function (ev) {
         if (ev.key === "Enter" || ev.key === " ") { started = true; resumeDemo = false; startGame(); }
         if ((ev.key === "z" || ev.key === "Z") && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); undo(); }
@@ -579,24 +594,28 @@
     btn.undo.addEventListener("click", undo);
     btn.reset.addEventListener("click", function () { touched = true; reset(); track("reset"); });
     btn.cpu.addEventListener("click", function () { touched = true; showCpu(); });
+    tabs.forEach(function (t) { t.addEventListener("click", function () { touched = true; setLevel(+t.getAttribute("data-l")); track("level" + t.getAttribute("data-l")); }); });
     btn.start.addEventListener("click", function () { touched = true; });
 
     build();
-    reset();
+    setLevel(1);
 
     if (window.matchMedia) {
         var mq = window.matchMedia("(max-width: 520px)");
-        var relayout = function () { build(); setHot(hot); render(); showTip(tip); };
+        var relayout = function () { build(); setHot(hot); render(); };
         if (mq.addEventListener) mq.addEventListener("change", relayout); else if (mq.addListener) mq.addListener(relayout);
     }
     if (document.fonts && document.fonts.load) document.fonts.load("8px 'Press Start 2P'").then(function () { render(); });
-    window.addEventListener("resize", function () { showTip(tip); });
 
+    if (reduce && "IntersectionObserver" in window) {
+        new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) track("view"); }); }, { threshold: 0.5 }).observe(root);
+    }
     // attract mode while at least half the game is on screen and nobody has played yet
     if (!reduce && "IntersectionObserver" in window) {
         new IntersectionObserver(function (es) {
             es.forEach(function (e) {
                 var seenEnough = e.isIntersecting && e.intersectionRatio >= 0.5;
+                if (seenEnough) track("view");
                 if (seenEnough && !touched && (!started || resumeDemo)) demo();
                 else if (!e.isIntersecting && demoOn) { startGame(); resumeDemo = !touched; }
             });

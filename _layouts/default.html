@@ -18,7 +18,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap">
-    <link rel="stylesheet" href="/css/main.css?v=20261207d">
+    <link rel="stylesheet" href="/css/main.css?v=20261207f">
 </head>
 <body>
     <a class="wordmark" href="/">Ved Mohan</a>
@@ -54,9 +54,19 @@
 
     <!-- GoatCounter analytics: pageviews + referrers (auto); in-page events via track() -->
     <script>
-        window.track = function (path, title) {
-            if (window.goatcounter && goatcounter.count) goatcounter.count({ path: path.replace(/^#/, ""), title: title, event: true });
-        };
+        // events wait until count.js has loaded (it is async), so early ones are not lost
+        (function () {
+            var queue = [], tries = 0;
+            function flush() {
+                if (window.goatcounter && goatcounter.count) {
+                    while (queue.length) goatcounter.count(queue.shift());
+                } else if (queue.length && tries++ < 40) setTimeout(flush, 250);
+            }
+            window.track = function (path, title) {
+                queue.push({ path: path.replace(/^#/, ""), title: title, event: true });
+                flush();
+            };
+        })();
     </script>
     <script data-goatcounter="https://vmoh.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
