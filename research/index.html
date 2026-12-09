@@ -47,13 +47,28 @@ description: "Research by Ved Mohan: fair, ML-accelerated optimization for logis
 <article class="post" id="reopt-llm">
     <h2><a href="https://arxiv.org/abs/2605.18692">Democratizing Large-Scale Re-Optimization with LLM-Guided Model Patches</a></h2>
     <p class="meta">Tinghan Ye, Arnaud Deza, <strong>Ved Mohan</strong>, El Mehdi Er Raqabi, Pascal Van Hentenryck &middot; NeurIPS 2026 Workshop on ML&times;OR</p>
-    <p>Plain-language requests become auditable model patches, then a re-solve. Tested on supply-chain re-optimization and exam scheduling.</p>
-    <p class="links"><a href="https://arxiv.org/abs/2605.18692">arXiv</a> <a href="https://arxiv.org/pdf/2605.18692">PDF</a></p>
-    <figure>
-        <img src="/assets/research/reopt-llm-framework.png" width="1324" height="876" loading="lazy" decoding="async"
-             alt="Diagram of the ReOpt-LLM framework: an LLM sits between the user interface, the optimization model, a toolbox of re-optimization techniques, and the optimizer.">
-        <figcaption>Request &rarr; model patch &rarr; re-solve.</figcaption>
+    <p>Planners ask for changes in plain words; an LLM turns each request into a small, checkable model patch, then re-solves. Patches met 29 of 30 shipment-planning requests; direct code edits met none.</p>
+    <p class="links"><a href="https://arxiv.org/abs/2605.18692">arXiv</a></p>
+    <figure class="swapgame reoptgame" id="reoptgame" aria-label="Pixel toy: change an exam timetable in plain words, then compare with a direct code edit">
+        <div class="sg-screen">
+            <p class="rg-title">Change a timetable in plain words. <span>Scripted agent, real solver.</span></p>
+            <div class="rg-chips" aria-label="Requests"></div>
+            <div class="rg-ask"><span class="rg-who"></span><p class="rg-bubble" aria-live="polite"></p></div>
+            <div class="rg-views" role="group" aria-label="How the agent changes the model"></div>
+            <div class="rg-agent"><span class="rg-bot"></span><code class="rg-line"></code></div>
+            <div class="rg-board">
+                <div class="rg-table" role="img" aria-label="Exam timetable: days across, morning and afternoon down, two exams per slot"></div>
+                <p class="rg-legend"><span>STUDENTS WITH 2 EXAMS AT ONCE</span><b class="rg-conf">266</b></p>
+            </div>
+            <p class="rg-result" aria-live="polite"></p>
+            <div class="rg-foot">
+                <p class="rg-details"></p>
+                <button type="button" class="rg-reset" data-a="reset">RESET</button>
+            </div>
+        </div>
+        <figcaption>Agent outputs are scripted. Every re-solve is a real exact search in your browser.</figcaption>
     </figure>
+    <script src="/assets/research/reoptgame.js?v=20261209h" defer></script>
 </article>
 
 <nav class="paper-rail" aria-label="Papers on this page">
